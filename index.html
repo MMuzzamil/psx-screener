@@ -309,7 +309,7 @@ $('impForm').addEventListener('submit',e=>{if(e.submitter&&e.submitter.value==='
 const saved=store.get('psxData');if(saved&&saved.d&&saved.d.length){DATA=saved.d;src=saved.src}
 renderRng();render();
 async function loadLive(){try{const r=await fetch('data/market.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(!j.rows||!j.rows.length)return;
-  DATA=j.rows.map(x=>({sym:x.s,name:x.n||'',sec:x.sec||'Unclassified',ix:(x.ix||[]).concat((x.ix||[]).includes('ALLSHR')?[]:['ALLSHR']),price:x.p,chg:x.c,vol:x.v??x.av??null,mcap:x.m??null,pe:x.pe??null,dy:x.dy??null,y1:x.y1??null}));
+  DATA=j.rows.map(x=>({sym:x.s,name:x.n||'',sec:x.sec||'Unclassified',ix:x.ix||[],price:x.p,chg:x.c,vol:x.v??x.av??null,mcap:x.m??null,pe:x.pe??null,dy:x.dy??null,y1:x.y1??null}));
   src='live from PSX, updated '+new Date(j.updated).toLocaleString('en-PK',{dateStyle:'medium',timeStyle:'short'});renderRng();render()}catch(e){}}
 loadLive();setInterval(loadLive,5*60*1000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
