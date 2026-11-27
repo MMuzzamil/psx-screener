@@ -1,0 +1,319 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#00463c"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon.svg"><link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="PSX Screener">
+<title>PSX Multi Screener</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a trader's screening desk
+   IDEA a broker's order-book screen: dense ruled table, filters as a tick sheet
+   PICTURE the live result: a full-width strip of matching stocks by sector market cap, above the table
+   COLOUR deep PSX green ground for the header band, white page, lime-white tint, coral for losers, green for gainers
+   TYPE Inter Tight 700 + Inter
+   LAYOUT laptop: header band with title + match count; filter column left (300px), strip + table right. phone: title, strip, filters folded, table */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1512);--ink:light-dark(#0f1f1a,#e8f0ec);--mute:light-dark(#5b6b65,#9db0a8);--rule:light-dark(#dfe6e2,#22332d);--panel:light-dark(#f5f8f6,#111e1a);--band:light-dark(#00463c,#062f28);--bandInk:#e6f5c8;--up:light-dark(#0a7f4f,#4fd39a);--dn:light-dark(#d43d2a,#ff7a66);--acc:light-dark(#00463c,#b8e986);--chip:light-dark(#e6f5c8,#1d3a2c);--ex:light-dark(#ffe1dc,#3a1d18)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;padding-top:env(safe-area-inset-top,0px);background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.pad{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header{background:var(--band);color:#fff;padding-block:22px 18px}
+.hrow{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-end;justify-content:space-between;max-width:1400px;margin:auto}
+h1{font:700 clamp(28px,4vw,40px)/1.05 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em;margin:0}
+.sub{color:var(--bandInk);margin:6px 0 0;font-size:15px;max-width:60ch}
+.count{text-align:right}
+.count b{font:700 44px/1 "Inter Tight",sans-serif;color:var(--bandInk);font-variant-numeric:tabular-nums}
+.count span{display:block;color:#cfe3d9;font-size:14px}
+main{display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;max-width:1400px;margin:auto;padding-block:20px 40px}
+aside{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto;padding-right:4px}
+.box{border-top:1px solid var(--rule);padding:12px 0 14px}
+.box h3{font:600 15px/1.2 "Inter Tight",sans-serif;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.box h3 small{font:400 13px Inter,sans-serif;color:var(--mute)}
+.lnk{background:none;border:0;color:var(--acc);font:500 13px Inter,sans-serif;cursor:pointer;padding:4px}
+.lnk:hover{text-decoration:underline}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden;margin-bottom:8px}
+.seg button{border:0;background:none;color:var(--ink);font:500 13px Inter;padding:5px 10px;cursor:pointer}
+.seg button.on{background:var(--acc);color:var(--bg)}
+.opt{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:5px;cursor:pointer;user-select:none;font-size:14px}
+.opt:hover{background:var(--panel)}
+.opt .bx{width:18px;height:18px;border:1.5px solid var(--mute);border-radius:4px;flex:none;display:grid;place-items:center;font:700 12px/1 Inter;color:#fff}
+.opt.inc .bx{background:var(--up);border-color:var(--up)}
+.opt.exc .bx{background:var(--dn);border-color:var(--dn)}
+.opt.exc{background:var(--ex)}
+.opt .nm{flex:1}
+.opt .n{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+.opt.zero{opacity:.45}
+.hint{color:var(--mute);font-size:13px;margin:0 0 6px}
+input[type=search],input[type=number],textarea,select{font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:6px 8px;width:100%}
+.rng{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center;margin-bottom:6px;font-size:14px}
+.rng input{padding:5px 6px;font-size:15px}
+.list{max-height:260px;overflow:auto}
+.btn{font:600 14px Inter;border-radius:6px;padding:8px 12px;cursor:pointer;border:1px solid var(--acc);background:var(--acc);color:var(--bg)}
+.btn.ghost{background:none;color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;min-height:30px;align-items:center}
+.chip{background:var(--chip);border-radius:14px;padding:3px 6px 3px 10px;font-size:13px;display:inline-flex;gap:4px;align-items:center}
+.chip.x{background:var(--ex)}
+.chip button{border:0;background:none;color:inherit;cursor:pointer;font-size:15px;line-height:1;padding:0 4px}
+.strip{display:flex;height:46px;border-radius:6px;overflow:hidden;margin-bottom:6px;background:var(--panel)}
+.strip div{color:#fff;font-size:12px;padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-right:2px solid var(--bg);cursor:pointer}
+.strip div:hover{filter:brightness(1.12)}
+.cap{color:var(--mute);font-size:13px;margin:0 0 16px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.tools input{max-width:220px}
+.scroll{overflow-x:auto;border-top:2px solid var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font:600 13px Inter;text-align:right;padding:8px 8px;border-bottom:1px solid var(--rule);cursor:pointer;white-space:nowrap;color:var(--mute)}
+th:first-child,td:first-child,th.l,td.l{text-align:left}
+th.on{color:var(--ink)}
+td{padding:7px 8px;border-bottom:1px solid var(--rule);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.sym b{font-weight:600}
+td.sym .mq{width:15px;height:15px;color:var(--up);vertical-align:-2px;margin-left:5px}
+.opt .mq,.tag .mq{width:13px;height:13px;color:var(--up);vertical-align:-2px;margin-left:5px}
+.tag .mq{width:11px;height:11px;margin-left:3px;vertical-align:-1px}
+td.sym span{display:block;color:var(--mute);font-size:12px;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+td.ix{white-space:normal;text-align:left;min-width:200px;max-width:260px}
+.tag{display:inline-block;font-size:11px;border:1px solid var(--rule);border-radius:3px;padding:0 4px;margin:1px 2px 1px 0;color:var(--mute)}
+.up{color:var(--up)}.dn{color:var(--dn)}
+tr:hover td{background:var(--panel)}
+.empty{padding:40px 0;text-align:center;color:var(--mute)}
+dialog{border:1px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);max-width:640px;width:calc(100% - 32px)}
+textarea{height:180px;font:13px ui-monospace,monospace}
+.note{font-size:13px;color:var(--mute)}
+.filtersBtn{display:none}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}aside{position:static;max-height:none;display:none}aside.open{display:block}.filtersBtn{display:inline-block}.count{text-align:left}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}.hide-s{display:none}}
+</style>
+</head><body>
+
+<header class="pad"><div class="hrow">
+  <div><h1>PSX Multi Screener</h1>
+  <p class="sub">Tick as many indices and sectors as you like. Click a box once to include, twice to exclude. The mosque marks Shariah-compliant stocks (KMI All Share).</p></div>
+  <div class="count"><b id="cnt">0</b><span id="cntOf">stocks match</span></div>
+</div></header>
+
+<main class="pad">
+<aside id="side">
+  <div class="box" style="border-top:0;padding-top:0">
+    <h3>Saved screens <button class="lnk" id="reset">Clear all</button></h3>
+    <select id="presets"></select>
+    <div style="display:flex;gap:6px;margin-top:6px"><input type="search" id="saveName" placeholder="Name this screen"><button class="btn ghost" id="saveBtn">Save</button></div>
+  </div>
+  <div class="box">
+    <h3>Indices <small id="ixMode"></small></h3>
+    <div class="seg" id="ixSeg"><button data-m="any" class="on">In any ticked</button><button data-m="all">In all ticked</button></div>
+    <div class="opt" id="shOnly" role="checkbox" tabindex="0" aria-checked="false" style="margin-bottom:4px;font-weight:600"><span class="bx"></span><span class="nm">Shariah compliant only</span><span class="n" id="shN"></span></div>
+    <div id="ixList"></div>
+  </div>
+  <div class="box">
+    <h3>Sectors <span><button class="lnk" id="secAll">All</button><button class="lnk" id="secNone">None</button></span></h3>
+    <input type="search" id="secQ" placeholder="Find a sector" style="margin-bottom:6px">
+    <div class="list" id="secList"></div>
+  </div>
+  <div class="box">
+    <h3>Numbers <small>min / max</small></h3>
+    <div id="rngList"></div>
+  </div>
+  <div class="box">
+    <h3>Data</h3>
+    <p class="hint" id="dataInfo"></p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="impBtn">Import PSX data</button><button class="btn ghost" id="sampleBtn">Use sample</button></div>
+  </div>
+</aside>
+
+<section>
+  <div class="tools"><button class="btn ghost filtersBtn" id="fBtn">Show filters</button><input type="search" id="q" placeholder="Search symbol or name"></div>
+  <div class="chips" id="chips"></div>
+  <div class="strip" id="strip"></div>
+  <p class="cap" id="stripCap"></p>
+  <div class="scroll"><table><thead><tr id="thead"></tr></thead><tbody id="tb"></tbody></table></div>
+  <p class="note" id="foot"></p>
+</section>
+</main>
+
+<dialog id="dlg"><form method="dialog" id="impForm">
+  <h3 style="margin-top:0;font-family:'Inter Tight'">Import live PSX data</h3>
+  <p class="note">Open <a href="https://dps.psx.com.pk/" target="_blank" rel="noopener">dps.psx.com.pk</a>, go to the Market Watch tab, select the whole table, copy, and paste it here. The "Listed in" column becomes your index filters. A CSV with columns like Symbol, Name, Sector, Indices, Price, Change %, Volume, Market cap, PE, Yield also works.</p>
+  <textarea id="impTxt" placeholder="SYMBOL	SECTOR	LISTED IN	LDCP	OPEN	HIGH	LOW	CURRENT	CHANGE	CHANGE (%)	VOLUME"></textarea>
+  <p class="note" id="impMsg"></p>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn ghost" value="cancel">Cancel</button><button class="btn" id="impGo" value="ok">Import</button></div>
+</form></dialog>
+
+<script>
+{
+const IXN={KSE100:"KSE-100",KSE30:"KSE-30",KMI30:"KMI-30",KMIALLSHR:"KMI All Share",ALLSHR:"All Share",PSXDIV20:"PSX Dividend 20",BKTI:"Banks Tradable",OGTI:"Oil & Gas Tradable",MII30:"Meezan Islamic 30",NITPGI:"NIT Pakistan Gateway"};
+const CODE={"1":"KSE100","3":"KSE30",K:"KMI30",A:"KMIALLSHR",D:"PSXDIV20",B:"BKTI",O:"OGTI",M:"MII30",N:"NITPGI"};
+// symbol|name|sector|index codes|price|chg%|vol(m)|mcap(bn)|PE|yield  (illustrative sample, not live)
+const RAW=`OGDC|Oil & Gas Development|Oil & Gas Exploration|13KAMDON|270|1.2|12.5|1161|6.5|5.6
+PPL|Pakistan Petroleum|Oil & Gas Exploration|13KAMDON|190|0.8|10.2|517|6.8|3.2
+MARI|Mari Energies|Oil & Gas Exploration|13KAMON|640|-0.5|2.1|768|11.2|3.0
+POL|Pakistan Oilfields|Oil & Gas Exploration|13KADO|620|0.3|0.6|176|8.1|10.5
+PSO|Pakistan State Oil|Oil & Gas Marketing|13KAMN|420|1.9|5.4|197|7.4|3.4
+SNGP|Sui Northern Gas|Oil & Gas Marketing|13|118|2.4|9.8|75|5.2|7.6
+SSGC|Sui Southern Gas|Oil & Gas Marketing|1|40|-1.1|14.3|35||0
+APL|Attock Petroleum|Oil & Gas Marketing|1KA|560|0.2|0.1|70|8.0|6.8
+HUBC|Hub Power|Power Generation|13KAMDN|150|0.9|8.7|195|5.5|11.2
+KAPCO|Kot Addu Power|Power Generation|1D|38|-0.4|3.2|33|3.1|20
+LUCK|Lucky Cement|Cement|13KAMN|360|1.4|3.6|527|9.3|1.1
+DGKC|D.G. Khan Cement|Cement|13KAM|160|2.8|9.1|70|14|0
+MLCF|Maple Leaf Cement|Cement|13KAM|80|3.1|18.4|84|10.5|0
+FCCL|Fauji Cement|Cement|13KAM|48|1.7|22|118|8.4|2.1
+CHCC|Cherat Cement|Cement|1KA|290|0.6|0.8|56|8.9|1.7
+KOHC|Kohat Cement|Cement|1KA|420|-0.2|0.3|84|9.0|0
+PIOC|Pioneer Cement|Cement|1KA|240|1.0|0.9|55|8.2|2.5
+ENGROH|Engro Holdings|Inv. Banks / Securities|13DN|210|0.4|3.1|252|8.0|5.0
+EFERT|Engro Fertilizers|Fertilizer|13KAMDN|225|0.7|4.4|300|9.1|9.8
+FFC|Fauji Fertilizer|Fertilizer|13KAMDN|440|1.1|3.9|626|8.7|8.2
+FATIMA|Fatima Fertilizer|Fertilizer|1KA|130|0.5|1.2|273|7.2|6.0
+MCB|MCB Bank|Commercial Banks|13DBN|345|0.6|1.4|409|7.0|10.4
+UBL|United Bank|Commercial Banks|13DBN|440|0.9|2.3|1101|8.1|8.0
+HBL|Habib Bank|Commercial Banks|13BN|300|1.3|3.4|440|5.9|6.4
+NBP|National Bank of Pakistan|Commercial Banks|13BN|210|2.2|15.6|447|5.0|7.1
+MEBL|Meezan Bank|Commercial Banks|13KAMDBN|440|0.4|2.0|788|8.5|6.6
+BAHL|Bank AL Habib|Commercial Banks|13DB|175|-0.3|1.1|194|5.2|9.2
+BAFL|Bank Alfalah|Commercial Banks|13B|95|1.6|6.3|150|4.1|9.4
+AKBL|Askari Bank|Commercial Banks|1B|55|2.9|12.1|79|3.4|5.4
+FABL|Faysal Bank|Commercial Banks|1KAB|80|0.8|4.1|121|5.6|7.5
+BOP|Bank of Punjab|Commercial Banks|1|17|4.1|78|60|4.0|0
+SYS|Systems Ltd|Technology & Communication|13KAMN|160|-1.2|5.2|470|20.3|1.4
+TRG|TRG Pakistan|Technology & Communication|13|70|-2.4|11.8|38||0
+AIRLINK|Air Link Communication|Technology & Communication|13KAM|170|1.8|7.5|67|11.1|3.0
+PTC|Pakistan Telecommunication|Technology & Communication|1|45|3.5|24|230||0
+NETSOL|NetSol Technologies|Technology & Communication|1|150|-0.8|1.6|13|12|0
+SEARL|The Searle Company|Pharmaceuticals|13KAM|105|2.0|8.4|54|15|0
+AGP|AGP Ltd|Pharmaceuticals|1KA|240|0.1|0.4|67|16.2|1.2
+HINOON|Highnoon Laboratories|Pharmaceuticals|1KA|800|0.4|0.05|42|14.8|3.3
+GLAXO|GlaxoSmithKline Pakistan|Pharmaceuticals|1KA|380|0.7|0.6|121|18|2.0
+ABOT|Abbott Laboratories|Pharmaceuticals|1KA|1000|0.3|0.04|98|17|2.5
+NML|Nishat Mills|Textile Composite|13KAM|150|1.2|4.0|53|5.4|3.4
+ILP|Interloop|Textile Composite|1KA|75|0.6|2.2|105|11.5|4.0
+INDU|Indus Motor|Automobile Assembler|1KAD|2100|-0.6|0.05|165|9.4|7.9
+HCAR|Honda Atlas Cars|Automobile Assembler|1KA|320|1.5|0.9|46|18|1.8
+MTL|Millat Tractors|Automobile Assembler|1KAD|620|0.3|0.4|119|13.4|6.2
+SAZEW|Sazgar Engineering|Automobile Assembler|1KA|1150|2.6|0.3|69|6.8|2.8
+ATRL|Attock Refinery|Refinery|13KAM|740|1.9|1.6|79|7.2|2.0
+NRL|National Refinery|Refinery|1KA|280|0.9|0.5|22||0
+CNERGY|Cnergyico PK|Refinery|1KA|7.8|3.9|95|43||0
+PAEL|Pak Elektron|Cable & Electrical Goods|1KA|45|2.1|21|39|9.6|0
+COLG|Colgate-Palmolive Pakistan|Chemical|1KAD|1600|-0.2|0.02|388|20|4.6
+LOTCHEM|Lotte Chemical Pakistan|Chemical|1KA|19|0.5|3.1|29|11|7.8
+EPCL|Engro Polymer & Chemicals|Chemical|1KA|35|1.1|4.8|32||0
+UNITY|Unity Foods|Food & Personal Care|1KA|30|1.4|9.0|36|10|0
+FFL|Fauji Foods|Food & Personal Care|1KA|17|2.2|20|42|30|0
+PKGS|Packages Ltd|Paper & Board|1KA|1050|-0.4|0.04|94|10|3.8
+TGL|Tariq Glass|Glass & Ceramics|1KA|230|0.9|0.6|40|8|2.2
+ISL|International Steels|Engineering|1KA|90|1.5|1.8|39|11|4.4
+AICL|Adamjee Insurance|Insurance|1|55|0.6|0.9|19|4|9`;
+const num=v=>{if(v==null)return null;const s=String(v).replace(/[,%\s]/g,'');if(s===''||s==='-')return null;const n=parseFloat(s);return isNaN(n)?null:n};
+const sample=()=>RAW.split('\n').map(l=>{const f=l.split('|');const ix=[...f[3]].map(c=>CODE[c]);ix.push('ALLSHR');return{sym:f[0],name:f[1],sec:f[2],ix,price:num(f[4]),chg:num(f[5]),vol:num(f[6])*1e6,mcap:num(f[7]),pe:num(f[8]),dy:num(f[9])}});
+
+const COLS=[{k:'price',l:'Price',d:2},{k:'chg',l:'Change %',d:2},{k:'vol',l:'Volume',d:0},{k:'mcap',l:'Mkt cap (bn)',d:0},{k:'pe',l:'P/E',d:1},{k:'dy',l:'Div yield %',d:1}];
+const fresh=()=>({ix:{},sec:{},mode:'any',rng:{},q:'',sh:false});
+let S=fresh(),DATA=sample(),src='sample',sort={k:'mcap',dir:-1};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ixName=k=>IXN[k]||k;const SH={KSE100:'KSE100',KSE30:'KSE30',KMI30:'KMI30',KMIALLSHR:'KMIALL',PSXDIV20:'DIV20',BKTI:'BKTi',OGTI:'OGTi',MII30:'MII30',NITPGI:'NITPGI'};
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+function pass(r,skip){
+  if(skip!=='ix'){const inc=Object.keys(S.ix).filter(k=>S.ix[k]===1),exc=Object.keys(S.ix).filter(k=>S.ix[k]===2);
+    if(inc.length&&!(S.mode==='all'?inc.every(k=>r.ix.includes(k)):inc.some(k=>r.ix.includes(k))))return false;
+    if(exc.some(k=>r.ix.includes(k)))return false}
+  if(skip!=='sec'){const inc=Object.keys(S.sec).filter(k=>S.sec[k]===1),exc=Object.keys(S.sec).filter(k=>S.sec[k]===2);
+    if(inc.length&&!inc.includes(r.sec))return false;if(exc.includes(r.sec))return false}
+  for(const c of COLS){const g=S.rng[c.k];if(!g)continue;const v=c.k==='vol'?(r.vol==null?null:r.vol/1e6):r[c.k];
+    if(g.min!=null&&(v==null||v<g.min))return false;if(g.max!=null&&(v==null||v>g.max))return false}
+  if(S.sh&&!halal(r))return false;
+  if(S.q){const q=S.q.toLowerCase();if(!r.sym.toLowerCase().includes(q)&&!(r.name||'').toLowerCase().includes(q))return false}
+  return true}
+
+function optHtml(group,key,label,n){const st=S[group][key]||0;
+  return `<div class="opt ${st===1?'inc':st===2?'exc':''} ${n===0&&!st?'zero':''}" data-g="${group}" data-k="${esc(key)}" role="checkbox" tabindex="0" aria-checked="${st===1?'true':st===2?'mixed':'false'}"><span class="bx">${st===1?'✓':st===2?'✕':''}</span><span class="nm">${esc(label)}${group==='ix'&&isIsl(key)?MOSQUE:''}</span><span class="n">${n}</span></div>`}
+
+function renderSide(){
+  const ixAll=[...new Set(DATA.flatMap(r=>r.ix))].sort((a,b)=>{const o=Object.keys(IXN),x=o.indexOf(a),y=o.indexOf(b);return (x<0?99:x)-(y<0?99:y)||a.localeCompare(b)});
+  const baseI=DATA.filter(r=>pass(r,'ix'));
+  $('ixList').innerHTML=ixAll.map(k=>optHtml('ix',k,ixName(k),baseI.filter(r=>r.ix.includes(k)).length)).join('');
+  const secs=[...new Set(DATA.map(r=>r.sec))].sort();const baseS=DATA.filter(r=>pass(r,'sec'));const sq=$('secQ').value.toLowerCase();
+  $('secList').innerHTML=secs.filter(s=>s.toLowerCase().includes(sq)).map(s=>optHtml('sec',s,s,baseS.filter(r=>r.sec===s).length)).join('');
+  const sh=$('shOnly');sh.classList.toggle('inc',!!S.sh);sh.setAttribute('aria-checked',S.sh?'true':'false');sh.querySelector('.bx').textContent=S.sh?'✓':'';$('shN').textContent=DATA.filter(r=>halal(r)&&pass(Object.assign({},r),'none')).length;
+  document.querySelectorAll('#ixSeg button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.mode));
+  $('dataInfo').textContent=src==='sample'?`Showing ${DATA.length} sample stocks with illustrative prices. Import the PSX market watch for all live listings.`:src.startsWith('live')?`${DATA.length} stocks, ${src}.`:`Imported ${DATA.length} stocks ${src}.`;
+  const p=store.get('psxScreens')||{};$('presets').innerHTML='<option value="">Choose a saved screen</option>'+Object.keys(p).map(n=>`<option>${esc(n)}</option>`).join('')}
+
+function renderRng(){$('rngList').innerHTML=COLS.map(c=>{const g=S.rng[c.k]||{};return `<div class="rng"><label for="mn_${c.k}">${c.k==='vol'?'Volume (m)':c.l}</label><input type="number" step="any" id="mn_${c.k}" data-k="${c.k}" data-b="min" placeholder="min" value="${g.min??''}"><input type="number" step="any" id="mx_${c.k}" data-k="${c.k}" data-b="max" placeholder="max" value="${g.max??''}"></div>`}).join('')}
+
+const MOSQUE='<svg class="mq" viewBox="0 0 24 24" aria-label="Shariah compliant" role="img"><title>Shariah compliant (KMI All Share)</title><path fill="currentColor" d="M12 2.2c.3 1 .9 1.6 1.8 1.9-.9.3-1.5.9-1.8 1.9-.3-1-.9-1.6-1.8-1.9.9-.3 1.5-.9 1.8-1.9zM12 7c3 1.3 5 3.4 5 6v1H7v-1c0-2.6 2-4.7 5-6zM2 9.5l1 1.5v3H1v-3zm20 0l1 1.5v3h-2v-3zM1 15h22v7h-8.5v-3.2c0-1.4-1.1-2.5-2.5-2.5s-2.5 1.1-2.5 2.5V22H1z"/></svg>';
+const isIsl=k=>/^KMI|^MII|^JSMFI|^MZNPI/.test(k);
+const halal=r=>r.ix.includes('KMIALLSHR')||r.ix.includes('KMI30');
+const fmt=(v,d)=>v==null?'–':v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmtVol=v=>v==null?'–':v>=1e6?(v/1e6).toFixed(2)+'m':v>=1e3?(v/1e3).toFixed(1)+'k':String(v);
+const PAL=['#00463c','#1f7a5c','#3aa17e','#7cbf5a','#b0a32f','#d8822c','#d4553f','#9a3f6b','#5a4fa0','#2f6fa8','#3b8fb0','#6b7f78'];
+
+function renderMain(){
+  const rows=DATA.filter(r=>pass(r));
+  rows.sort((a,b)=>{const x=a[sort.k],y=b[sort.k];if(x==null)return 1;if(y==null)return-1;return(typeof x==='string'?x.localeCompare(y):x-y)*sort.dir});
+  $('cnt').textContent=rows.length;$('cntOf').textContent=`of ${DATA.length} stocks match`;
+  const hasM=DATA.some(r=>r.mcap!=null);
+  $('thead').innerHTML=[['sym','Symbol',''],['sec','Sector','l hide-s']].concat(COLS.filter(c=>c.k!=='mcap'||hasM).map(c=>[c.k,c.l,['pe','dy','vol'].includes(c.k)?'hide-s':''])).concat([['ix','Indices','l hide-s']]).map(([k,l,c])=>`<th class="${c} ${sort.k===k?'on':''}" data-k="${k}">${l}${sort.k===k?(sort.dir<0?' ↓':' ↑'):''}</th>`).join('');
+  $('tb').innerHTML=rows.length?rows.map(r=>`<tr><td class="sym"><b>${esc(r.sym)}</b>${halal(r)?MOSQUE:''}<span>${esc(r.name)}</span></td><td class="l hide-s">${esc(r.sec)}</td>`+COLS.filter(c=>c.k!=='mcap'||hasM).map(c=>`<td class="${['pe','dy','vol'].includes(c.k)?'hide-s':''} ${c.k==='chg'&&r.chg!=null?(r.chg>0?'up':r.chg<0?'dn':''):''}">${c.k==='vol'?fmtVol(r.vol):c.k==='chg'&&r.chg>0?'+'+fmt(r.chg,2):fmt(r[c.k],c.d)}</td>`).join('')+`<td class="ix hide-s">${r.ix.filter(k=>k!=='ALLSHR').map(k=>`<span class="tag" title="${esc(ixName(k))}">${esc(SH[k]||k)}${isIsl(k)?MOSQUE:''}</span>`).join('')}</td></tr>`).join(''):`<tr><td colspan="10" class="empty">No stock passes every filter. Untick something or widen a range.</td></tr>`;
+  // strip by sector
+  const key=hasM?'mcap':null,by={};rows.forEach(r=>{by[r.sec]=(by[r.sec]||0)+(key?(r.mcap||0):1)});
+  const tot=Object.values(by).reduce((a,b)=>a+b,0),secs=Object.entries(by).sort((a,b)=>b[1]-a[1]);
+  $('strip').innerHTML=secs.map(([s,v],i)=>`<div style="flex:${v};background:${PAL[i%PAL.length]}" title="${esc(s)}: ${Math.round(v/tot*100)}%" data-s="${esc(s)}">${esc(s)}<br>${Math.round(v/tot*100)}%</div>`).join('');
+  $('stripCap').textContent=rows.length?`Your matches by sector, sized by ${key?'market cap':'count'}. Biggest: ${secs[0][0]} at ${Math.round(secs[0][1]/tot*100)}%. Tap a block to keep only that sector.`:'';
+  const chips=[];
+  if(S.q)chips.push(['q','',`“${S.q}”`,0]);
+  if(S.sh)chips.push(['sh','','Shariah compliant',0]);
+  for(const g of ['ix','sec'])for(const[k,v]of Object.entries(S[g]))if(v)chips.push([g,k,(v===2?'Not ':'')+(g==='ix'?ixName(k):k),v===2]);
+  for(const[k,g]of Object.entries(S.rng)){const c=COLS.find(c=>c.k===k);if(g.min!=null||g.max!=null)chips.push(['rng',k,`${c.k==='vol'?'Volume (m)':c.l} ${g.min!=null?'≥ '+g.min:''}${g.min!=null&&g.max!=null?' and ':''}${g.max!=null?'≤ '+g.max:''}`,0])}
+  const inc=Object.values(S.ix).filter(v=>v===1).length;
+  $('chips').innerHTML=chips.length?(inc>1?`<span class="note">Indices: ${S.mode==='all'?'in all of':'in any of'} the ticked ones.</span>`:'')+chips.map(([g,k,l,x])=>`<span class="chip ${x?'x':''}">${esc(l)}<button data-g="${g}" data-k="${esc(k)}" aria-label="Remove">×</button></span>`).join(''):'<span class="note">No filters yet. Tick indices or sectors on the left.</span>';
+  $('foot').textContent=src==='sample'?'Sample data: prices, ratios and index lists are illustrative, not live quotes. Use Import PSX data for today’s market watch.':''}
+
+function render(){renderSide();renderMain()}
+function cycle(g,k){S[g][k]=((S[g][k]||0)+1)%3;if(!S[g][k])delete S[g][k];render()}
+
+document.addEventListener('click',e=>{if(e.target.closest('#shOnly')){S.sh=!S.sh;render();return}const o=e.target.closest('.opt');if(o){cycle(o.dataset.g,o.dataset.k);return}
+  const c=e.target.closest('.chip button');if(c){const{g,k}=c.dataset;if(g==='q'){S.q='';$('q').value=''}else if(g==='sh'){S.sh=false}else if(g==='rng'){delete S.rng[k];renderRng()}else delete S[g][k];render();return}
+  const th=e.target.closest('th');if(th){const k=th.dataset.k;sort=sort.k===k?{k,dir:-sort.dir}:{k,dir:['sym','sec','ix'].includes(k)?1:-1};renderMain();return}
+  const sb=e.target.closest('#strip div');if(sb){S.sec={[sb.dataset.s]:1};render();return}
+  const m=e.target.closest('#ixSeg button');if(m){S.mode=m.dataset.m;render()}});
+document.addEventListener('keydown',e=>{if(e.target.id==='shOnly'&&(e.key===' '||e.key==='Enter')){e.preventDefault();S.sh=!S.sh;render();$('shOnly').focus();return}const o=e.target.closest&&e.target.closest('.opt');if(o&&(e.key===' '||e.key==='Enter')){e.preventDefault();const g=o.dataset.g,k=o.dataset.k;cycle(g,k);document.querySelector(`.opt[data-g="${g}"][data-k="${CSS.escape(k)}"]`)?.focus()}});
+$('rngList').addEventListener('input',e=>{const t=e.target,k=t.dataset.k;S.rng[k]=S.rng[k]||{};S.rng[k][t.dataset.b]=num(t.value);render()});
+$('q').addEventListener('input',e=>{S.q=e.target.value.trim();render()});
+$('secQ').addEventListener('input',renderSide);
+$('secAll').onclick=()=>{S.sec={};[...new Set(DATA.map(r=>r.sec))].forEach(s=>S.sec[s]=1);render()};
+$('secNone').onclick=()=>{S.sec={};render()};
+$('reset').onclick=()=>{S=fresh();$('q').value='';renderRng();render()};
+$('fBtn').onclick=()=>{const a=$('side').classList.toggle('open');$('fBtn').textContent=a?'Hide filters':'Show filters'};
+$('saveBtn').onclick=()=>{const n=$('saveName').value.trim();if(!n)return;const p=store.get('psxScreens')||{};p[n]=S;store.set('psxScreens',p);$('saveName').value='';renderSide();$('presets').value=n};
+$('presets').onchange=e=>{const p=store.get('psxScreens')||{},v=p[e.target.value];if(v){S=Object.assign(fresh(),JSON.parse(JSON.stringify(v)));$('q').value=S.q||'';renderRng();render();e.target.value=''}};
+$('sampleBtn').onclick=()=>{DATA=sample();src='sample';store.set('psxData',null);S=fresh();renderRng();render()};
+
+// import
+$('impBtn').onclick=()=>{$('impMsg').textContent='';try{$('dlg').showModal()}catch(e){$('dlg').setAttribute('open','')}};
+const pick=(h,res)=>h.findIndex(x=>res.some(r=>r.test(x)));
+function parse(txt){
+  const lines=txt.split(/\r?\n/).filter(l=>l.trim());if(lines.length<2)throw'Paste the table including its header row.';
+  const sep=lines[0].includes('\t')?'\t':lines[0].includes(';')&&!lines[0].includes(',')?';':',';
+  const split=l=>{if(sep!==',')return l.split(sep);const o=[];let c='',q=false;for(const ch of l){if(ch==='"')q=!q;else if(ch===','&&!q){o.push(c);c=''}else c+=ch}o.push(c);return o};
+  const h=split(lines[0]).map(x=>x.trim().toLowerCase());
+  const I={sym:pick(h,[/^symbol/,/^ticker/,/^scrip/]),name:pick(h,[/name|company/]),sec:pick(h,[/sector/]),ix:pick(h,[/listed/,/^ind/]),price:pick(h,[/^current/,/^price/,/^close/,/^last/]),chg:pick(h,[/change\s*\(?%/,/chg\s*%/,/^%/]),vol:pick(h,[/^vol/]),mcap:pick(h,[/cap/]),pe:pick(h,[/p\/?e/]),dy:pick(h,[/yield/])};
+  if(I.sym<0)throw'Could not find a Symbol column in the header.';
+  const out=[];for(const l of lines.slice(1)){const f=split(l).map(x=>x.trim());const sym=f[I.sym];if(!sym||/^symbol$/i.test(sym))continue;
+    const ix=I.ix>=0?(f[I.ix]||'').split(/[,;|]/).map(x=>x.trim().toUpperCase().replace(/[\s-]/g,'')).filter(Boolean):[];if(!ix.includes('ALLSHR'))ix.push('ALLSHR');
+    out.push({sym:sym.replace(/\s.*$/,'').toUpperCase(),name:I.name>=0?f[I.name]:'',sec:I.sec>=0&&f[I.sec]?f[I.sec]:'Unclassified',ix,price:I.price>=0?num(f[I.price]):null,chg:I.chg>=0?num(f[I.chg]):null,vol:I.vol>=0?num(f[I.vol]):null,mcap:I.mcap>=0?num(f[I.mcap]):null,pe:I.pe>=0?num(f[I.pe]):null,dy:I.dy>=0?num(f[I.dy]):null})}
+  if(!out.length)throw'No rows found under the header.';return out}
+$('impForm').addEventListener('submit',e=>{if(e.submitter&&e.submitter.value==='cancel')return;e.preventDefault();
+  try{DATA=parse($('impTxt').value);src='on '+new Date().toLocaleString();S=fresh();renderRng();render();store.set('psxData',{d:DATA,src});$('dlg').close()}catch(err){$('impMsg').textContent=String(err)}});
+const saved=store.get('psxData');if(saved&&saved.d&&saved.d.length){DATA=saved.d;src=saved.src}
+renderRng();render();
+async function loadLive(){try{const r=await fetch('data/market.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(!j.rows||!j.rows.length)return;
+  DATA=j.rows.map(x=>({sym:x.s,name:x.n||'',sec:x.sec||'Unclassified',ix:(x.ix||[]).concat((x.ix||[]).includes('ALLSHR')?[]:['ALLSHR']),price:x.p,chg:x.c,vol:x.v,mcap:x.m??null,pe:x.pe??null,dy:x.dy??null}));
+  src='live from PSX, updated '+new Date(j.updated).toLocaleString('en-PK',{dateStyle:'medium',timeStyle:'short'});renderRng();render()}catch(e){}}
+loadLive();setInterval(loadLive,5*60*1000);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+
+</body></html>
