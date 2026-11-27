@@ -1,100 +1,98 @@
-"""Fetch PSX Market Watch and write data/market.json for the screener.
+"""Fetch PSX data and write data/market.json for the screener.
 
+Sources (public pages on dps.psx.com.pk):
+- /screener          every listed symbol: sector code, indices, market cap, price, change %, 1-year change, P/E, dividend yield, free float, 30-day average volume
+- /indices/ALLSHR    company names and today's volume
 Runs in GitHub Actions every 15 minutes during PSX trading hours.
-Output rows: s=symbol, n=name, sec=sector, ix=indices, p=price, c=change %, v=volume.
 """
 import json, re, sys, datetime, pathlib
 import requests
 from bs4 import BeautifulSoup
 
 BASE = "https://dps.psx.com.pk"
-HDRS = {
-    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36",
-    "X-Requested-With": "XMLHttpRequest",
-    "Referer": BASE + "/",
-    "Accept": "text/html, */*; q=0.01",
-}
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 OUT = pathlib.Path(__file__).resolve().parent.parent / "data" / "market.json"
 
 
-def num(t):
-    t = (t or "").replace(",", "").replace("%", "").strip()
+def f(td):
+    if td is None:
+        return None
+    v = td.get("data-order")
+    if v is None:
+        v = td.get_text(strip=True).replace(",", "").replace("%", "")
     try:
-        return float(t)
+        return float(v)
     except ValueError:
         return None
 
 
-def get_html(sess):
-    errors = []
-    for method, path in (("GET", "/market-watch"), ("POST", "/market-watch")):
-        try:
-            r = sess.request(method, BASE + path, headers=HDRS, timeout=40)
-            if r.ok and "<table" in r.text.lower():
-                return r.text
-            errors.append(f"{method} {path}: {r.status_code}")
-        except requests.RequestException as e:
-            errors.append(f"{method} {path}: {e}")
-    raise SystemExit("Could not load market watch: " + "; ".join(errors))
-
-
-def parse(html):
-    soup = BeautifulSoup(html, "html.parser")
-    table = None
-    for t in soup.find_all("table"):
-        head = " ".join(th.get_text(" ", strip=True).upper() for th in t.find_all("th"))
-        if "SYMBOL" in head:
-            table = t
-            break
-    if table is None:
-        raise SystemExit("No table with a SYMBOL column found")
-    heads = [th.get_text(" ", strip=True).upper() for th in table.find_all("th")]
-
-    def col(*names):
-        for i, h in enumerate(heads):
-            if any(n in h for n in names):
-                return i
-        return -1
-
-    I = dict(sym=col("SYMBOL"), sec=col("SECTOR"), ix=col("LISTED"), cur=col("CURRENT", "PRICE"),
-             chgp=col("CHANGE (%)", "CHANGE(%)", "%"), vol=col("VOLUME"))
-    rows = []
-    body = table.find("tbody") or table
-    for tr in body.find_all("tr"):
-        tds = tr.find_all("td")
-        if len(tds) < 3:
-            continue
-        cell = lambda k: tds[I[k]] if 0 <= I[k] < len(tds) else None
-        c = cell("sym")
-        sym = (c.get("data-search") or c.get_text(" ", strip=True)).split()[0].upper() if c else ""
-        if not sym:
-            continue
-        name = ""
-        if c:
-            a = c.find(attrs={"data-title": True}) or c.find(attrs={"title": True})
-            if a:
-                name = a.get("data-title") or a.get("title") or ""
-        ixc = cell("ix")
-        ix = [x.strip().upper().replace(" ", "").replace("-", "") for x in re.split(r"[,;|]", ixc.get_text(",", strip=True))] if ixc else []
-        ix = [x for x in ix if x]
-        sec = cell("sec").get_text(" ", strip=True) if cell("sec") else ""
-        rows.append(dict(s=sym, n=name, sec=sec.title() if sec.isupper() else sec, ix=ix,
-                         p=num(cell("cur").get_text() if cell("cur") else ""),
-                         c=num(cell("chgp").get_text() if cell("chgp") else ""),
-                         v=num(cell("vol").get_text() if cell("vol") else "")))
-    return rows
+def soup(sess, path):
+    r = sess.get(BASE + path, timeout=60)
+    r.raise_for_status()
+    return BeautifulSoup(r.text, "html.parser")
 
 
 def main():
-    sess = requests.Session()
-    sess.get(BASE + "/", headers={"User-Agent": HDRS["User-Agent"]}, timeout=40)
-    rows = parse(get_html(sess))
-    if len(rows) < 100:
+    s = requests.Session()
+    s.headers.update({"User-Agent": UA, "Accept-Language": "en-US,en;q=0.9"})
+    sc = soup(s, "/screener")
+    sectors = {}
+    for sel in sc.find_all("select", attrs={"name": "sector"}):
+        for o in sel.find_all("option"):
+            if re.fullmatch(r"\d{4}", o.get("value") or ""):
+                sectors[o["value"]] = o.get_text(strip=True)
+    table = sc.find("table", id="screenerTable")
+    if table is None:
+        sys.exit("screenerTable not found")
+    heads = [th.get_text(" ", strip=True).upper() for th in table.select("thead th")]
+
+    def col(name):
+        for i, h in enumerate(heads):
+            if h.startswith(name):
+                return i
+        sys.exit(f"column {name} not found in {heads}")
+
+    C = {k: col(n) for k, n in dict(sym="SYMBOL", sec="SECTOR", ix="LISTED IN", mcap="MARKET CAP", p="PRICE",
+                                       c="CHANGE (%)", y1="1-YEAR", pe="PE RATIO", dy="DIVIDEND YIELD",
+                                       ff="FREE FLOAT", av="30D VOLUME").items()}
+    rows = []
+    for tr in table.select("tbody tr"):
+        td = tr.find_all("td")
+        if len(td) < len(heads):
+            continue
+        sym = td[C["sym"]].get_text(strip=True).upper()
+        if not sym:
+            continue
+        code = td[C["sec"]].get_text(strip=True)
+        ix = [x.upper() for x in re.split(r"[,\s]+", td[C["ix"]].get_text(" ", strip=True)) if x]
+        pe = f(td[C["pe"]])
+        mcap = f(td[C["mcap"]])
+        rows.append(dict(s=sym, sec=sectors.get(code, code).title(), ix=ix, p=f(td[C["p"]]), c=f(td[C["c"]]),
+                         y1=f(td[C["y1"]]), pe=pe if pe else None, dy=f(td[C["dy"]]),
+                         m=round(mcap / 1e9, 3) if mcap is not None else None, ff=f(td[C["ff"]]), av=f(td[C["av"]])))
+    if len(rows) < 300:
         sys.exit(f"Only {len(rows)} rows parsed; refusing to overwrite data")
+
+    # names and today's volume from the All Share index page (best effort)
+    try:
+        al = soup(s, "/indices/ALLSHR")
+        hs = [th.get_text(" ", strip=True).upper() for th in al.select("thead th")]
+        iN, iV = hs.index("NAME"), hs.index("VOLUME")
+        extra = {}
+        for tr in al.select("tbody tr"):
+            td = tr.find_all("td")
+            if len(td) > max(iN, iV):
+                extra[td[0].get_text(strip=True).upper()] = (td[iN].get_text(strip=True), f(td[iV]))
+        for r in rows:
+            if r["s"] in extra:
+                r["n"], r["v"] = extra[r["s"]]
+    except Exception as e:  # names are optional
+        print("names/volume skipped:", e)
+
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps({"updated": datetime.datetime.now(datetime.timezone.utc).isoformat(), "count": len(rows), "rows": rows},
-                              separators=(",", ":")))
-    print(f"Wrote {len(rows)} rows")
+    OUT.write_text(json.dumps({"updated": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                               "count": len(rows), "rows": rows}, separators=(",", ":")))
+    print(f"Wrote {len(rows)} rows, {sum(1 for r in rows if r.get('n'))} with names")
 
 
 if __name__ == "__main__":

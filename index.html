@@ -140,7 +140,7 @@ textarea{height:180px;font:13px ui-monospace,monospace}
 
 <script>
 {
-const IXN={KSE100:"KSE-100",KSE30:"KSE-30",KMI30:"KMI-30",KMIALLSHR:"KMI All Share",ALLSHR:"All Share",PSXDIV20:"PSX Dividend 20",BKTI:"Banks Tradable",OGTI:"Oil & Gas Tradable",MII30:"Meezan Islamic 30",NITPGI:"NIT Pakistan Gateway"};
+const IXN={KSE100:"KSE-100",KSE100PR:"KSE-100 Price Return",KSE30:"KSE-30",KMI30:"KMI-30",KMIALLSHR:"KMI All Share",ALLSHR:"All Share",PSXDIV20:"PSX Dividend 20",BKTI:"Banks Tradable",OGTI:"Oil & Gas Tradable",MII30:"Meezan Islamic 30",NITPGI:"NIT Pakistan Gateway",NBPPGI:"NBP Pakistan Growth",MZNPI:"Meezan Pakistan",JSMFI:"JS Momentum Factor",ACI:"Alfalah Consumer",JSGBKTI:"JS Global Banking",HBLTTI:"HBL Total Treasury",UPP9:"UBL Pakistan Enterprise"};
 const CODE={"1":"KSE100","3":"KSE30",K:"KMI30",A:"KMIALLSHR",D:"PSXDIV20",B:"BKTI",O:"OGTI",M:"MII30",N:"NITPGI"};
 // symbol|name|sector|index codes|price|chg%|vol(m)|mcap(bn)|PE|yield  (illustrative sample, not live)
 const RAW=`OGDC|Oil & Gas Development|Oil & Gas Exploration|13KAMDON|270|1.2|12.5|1161|6.5|5.6
@@ -206,7 +206,7 @@ AICL|Adamjee Insurance|Insurance|1|55|0.6|0.9|19|4|9`;
 const num=v=>{if(v==null)return null;const s=String(v).replace(/[,%\s]/g,'');if(s===''||s==='-')return null;const n=parseFloat(s);return isNaN(n)?null:n};
 const sample=()=>RAW.split('\n').map(l=>{const f=l.split('|');const ix=[...f[3]].map(c=>CODE[c]);ix.push('ALLSHR');return{sym:f[0],name:f[1],sec:f[2],ix,price:num(f[4]),chg:num(f[5]),vol:num(f[6])*1e6,mcap:num(f[7]),pe:num(f[8]),dy:num(f[9])}});
 
-const COLS=[{k:'price',l:'Price',d:2},{k:'chg',l:'Change %',d:2},{k:'vol',l:'Volume',d:0},{k:'mcap',l:'Mkt cap (bn)',d:0},{k:'pe',l:'P/E',d:1},{k:'dy',l:'Div yield %',d:1}];
+const COLS=[{k:'price',l:'Price',d:2},{k:'chg',l:'Change %',d:2},{k:'y1',l:'1-year %',d:1},{k:'vol',l:'Volume',d:0},{k:'mcap',l:'Mkt cap (bn)',d:0},{k:'pe',l:'P/E',d:1},{k:'dy',l:'Div yield %',d:1}];
 const fresh=()=>({ix:{},sec:{},mode:'any',rng:{},q:'',sh:false});
 let S=fresh(),DATA=sample(),src='sample',sort={k:'mcap',dir:-1};
 const $=id=>document.getElementById(id);
@@ -243,7 +243,7 @@ function renderSide(){
 function renderRng(){$('rngList').innerHTML=COLS.map(c=>{const g=S.rng[c.k]||{};return `<div class="rng"><label for="mn_${c.k}">${c.k==='vol'?'Volume (m)':c.l}</label><input type="number" step="any" id="mn_${c.k}" data-k="${c.k}" data-b="min" placeholder="min" value="${g.min??''}"><input type="number" step="any" id="mx_${c.k}" data-k="${c.k}" data-b="max" placeholder="max" value="${g.max??''}"></div>`}).join('')}
 
 const MOSQUE='<svg class="mq" viewBox="0 0 24 24" aria-label="Shariah compliant" role="img"><title>Shariah compliant (KMI All Share)</title><path fill="currentColor" d="M12 2.2c.3 1 .9 1.6 1.8 1.9-.9.3-1.5.9-1.8 1.9-.3-1-.9-1.6-1.8-1.9.9-.3 1.5-.9 1.8-1.9zM12 7c3 1.3 5 3.4 5 6v1H7v-1c0-2.6 2-4.7 5-6zM2 9.5l1 1.5v3H1v-3zm20 0l1 1.5v3h-2v-3zM1 15h22v7h-8.5v-3.2c0-1.4-1.1-2.5-2.5-2.5s-2.5 1.1-2.5 2.5V22H1z"/></svg>';
-const isIsl=k=>/^KMI|^MII|^JSMFI|^MZNPI/.test(k);
+const isIsl=k=>/^KMI|^MII|^MZNPI/.test(k);
 const halal=r=>r.ix.includes('KMIALLSHR')||r.ix.includes('KMI30');
 const fmt=(v,d)=>v==null?'–':v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const fmtVol=v=>v==null?'–':v>=1e6?(v/1e6).toFixed(2)+'m':v>=1e3?(v/1e3).toFixed(1)+'k':String(v);
@@ -254,8 +254,8 @@ function renderMain(){
   rows.sort((a,b)=>{const x=a[sort.k],y=b[sort.k];if(x==null)return 1;if(y==null)return-1;return(typeof x==='string'?x.localeCompare(y):x-y)*sort.dir});
   $('cnt').textContent=rows.length;$('cntOf').textContent=`of ${DATA.length} stocks match`;
   const hasM=DATA.some(r=>r.mcap!=null);
-  $('thead').innerHTML=[['sym','Symbol',''],['sec','Sector','l hide-s']].concat(COLS.filter(c=>c.k!=='mcap'||hasM).map(c=>[c.k,c.l,['pe','dy','vol'].includes(c.k)?'hide-s':''])).concat([['ix','Indices','l hide-s']]).map(([k,l,c])=>`<th class="${c} ${sort.k===k?'on':''}" data-k="${k}">${l}${sort.k===k?(sort.dir<0?' ↓':' ↑'):''}</th>`).join('');
-  $('tb').innerHTML=rows.length?rows.map(r=>`<tr><td class="sym"><b>${esc(r.sym)}</b>${halal(r)?MOSQUE:''}<span>${esc(r.name)}</span></td><td class="l hide-s">${esc(r.sec)}</td>`+COLS.filter(c=>c.k!=='mcap'||hasM).map(c=>`<td class="${['pe','dy','vol'].includes(c.k)?'hide-s':''} ${c.k==='chg'&&r.chg!=null?(r.chg>0?'up':r.chg<0?'dn':''):''}">${c.k==='vol'?fmtVol(r.vol):c.k==='chg'&&r.chg>0?'+'+fmt(r.chg,2):fmt(r[c.k],c.d)}</td>`).join('')+`<td class="ix hide-s">${r.ix.filter(k=>k!=='ALLSHR').map(k=>`<span class="tag" title="${esc(ixName(k))}">${esc(SH[k]||k)}${isIsl(k)?MOSQUE:''}</span>`).join('')}</td></tr>`).join(''):`<tr><td colspan="10" class="empty">No stock passes every filter. Untick something or widen a range.</td></tr>`;
+  $('thead').innerHTML=[['sym','Symbol',''],['sec','Sector','l hide-s']].concat(COLS.filter(c=>c.k!=='mcap'||hasM).map(c=>[c.k,c.l,['pe','dy','vol','y1'].includes(c.k)?'hide-s':''])).concat([['ix','Indices','l hide-s']]).map(([k,l,c])=>`<th class="${c} ${sort.k===k?'on':''}" data-k="${k}">${l}${sort.k===k?(sort.dir<0?' ↓':' ↑'):''}</th>`).join('');
+  $('tb').innerHTML=rows.length?rows.map(r=>`<tr><td class="sym"><b>${esc(r.sym)}</b>${halal(r)?MOSQUE:''}<span>${esc(r.name)}</span></td><td class="l hide-s">${esc(r.sec)}</td>`+COLS.filter(c=>c.k!=='mcap'||hasM).map(c=>`<td class="${['pe','dy','vol','y1'].includes(c.k)?'hide-s':''} ${(c.k==='chg'||c.k==='y1')&&r[c.k]!=null?(r[c.k]>0?'up':r[c.k]<0?'dn':''):''}">${c.k==='vol'?fmtVol(r.vol):c.k==='chg'&&r.chg>0?'+'+fmt(r.chg,2):fmt(r[c.k],c.d)}</td>`).join('')+`<td class="ix hide-s">${r.ix.filter(k=>k!=='ALLSHR').map(k=>`<span class="tag" title="${esc(ixName(k))}">${esc(SH[k]||k)}${isIsl(k)?MOSQUE:''}</span>`).join('')}</td></tr>`).join(''):`<tr><td colspan="10" class="empty">No stock passes every filter. Untick something or widen a range.</td></tr>`;
   // strip by sector
   const key=hasM?'mcap':null,by={};rows.forEach(r=>{by[r.sec]=(by[r.sec]||0)+(key?(r.mcap||0):1)});
   const tot=Object.values(by).reduce((a,b)=>a+b,0),secs=Object.entries(by).sort((a,b)=>b[1]-a[1]);
@@ -309,7 +309,7 @@ $('impForm').addEventListener('submit',e=>{if(e.submitter&&e.submitter.value==='
 const saved=store.get('psxData');if(saved&&saved.d&&saved.d.length){DATA=saved.d;src=saved.src}
 renderRng();render();
 async function loadLive(){try{const r=await fetch('data/market.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(!j.rows||!j.rows.length)return;
-  DATA=j.rows.map(x=>({sym:x.s,name:x.n||'',sec:x.sec||'Unclassified',ix:(x.ix||[]).concat((x.ix||[]).includes('ALLSHR')?[]:['ALLSHR']),price:x.p,chg:x.c,vol:x.v,mcap:x.m??null,pe:x.pe??null,dy:x.dy??null}));
+  DATA=j.rows.map(x=>({sym:x.s,name:x.n||'',sec:x.sec||'Unclassified',ix:(x.ix||[]).concat((x.ix||[]).includes('ALLSHR')?[]:['ALLSHR']),price:x.p,chg:x.c,vol:x.v??x.av??null,mcap:x.m??null,pe:x.pe??null,dy:x.dy??null,y1:x.y1??null}));
   src='live from PSX, updated '+new Date(j.updated).toLocaleString('en-PK',{dateStyle:'medium',timeStyle:'short'});renderRng();render()}catch(e){}}
 loadLive();setInterval(loadLive,5*60*1000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
